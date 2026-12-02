@@ -1,120 +1,103 @@
-# CLAUDE.md — arena action game (working title: onlinegame)
+# CLAUDE.md — regras do projeto
 
-Context and rules for working on this repository. Read this first, every session.
-The section **"Diretrizes de Desenvolvimento e Portfólio de Jogos"** at the end was written by Raul and **takes precedence** over anything else in this file.
+Leia este arquivo e `docs/GDD.md` no início de toda sessão. O GDD é a fonte de verdade do design.
 
-## Who and why
+## Quem sou e o que é o projeto
 
-- Owner: **Raul Guilherme** (Brazil). Junior developer applying to **international junior gameplay programmer / Unity developer** roles. This game is the centerpiece of his game-dev portfolio.
-- **Talk to Raul in Brazilian Portuguese.** Code, code comments and docs meant for recruiters (README) are in **English**. Study and setup guides in `docs/` are in **Portuguese**.
-- Working agreement: **Claude writes most of the code; Raul leads architecture and all creative and game-design decisions, assembles scenes in the Unity Editor, tests, and studies the code.** He must be able to explain every system in an interview. So every milestone ends with an update to `docs/ESTUDO.md` (concepts, why each decision, interview questions, exercises).
-- Favor clear, well-named code. Comment only the *why* (see section 2 of Raul's guidelines below).
-- Quality over speed. Scope: a small, complete, polished game beats a big unfinished one.
+- Sou desenvolvedor buscando vaga júnior de **gameplay programmer** em estúdios internacionais. Este jogo é a peça principal do meu portfólio.
+- Jogo single-player de ação em arena, **primeira pessoa**, fantasia sombria medieval, em ondas, com partidas de 3 a 5 minutos, pontuação e placar local. Unity 6 + C#.
+- O nome "onlinegame" é provisório.
+- Regra de escopo: **pequeno e completo vale mais que grande e inacabado.**
+- Recrutadores vão ler este código e eu vou precisar defendê-lo em entrevistas. Clareza vale mais que esperteza.
 
-## The game (scope decided by Raul)
+## Regra de autoria (inegociável)
 
-- Single-player, top-down 3D **arena action**, **dark fantasy** setting, enemies arrive in **waves**, short runs that end with a **score** and a local high score.
-- Everything creative — name, story, characters, enemies' identities, text, art and audio choices — and all game-design content (numbers, enemy behaviors, upgrades, wave composition) comes from Raul. Claude builds **data-driven systems** (ScriptableObjects, Inspector fields) so Raul can author that content without touching code. When a system needs content to be testable, use clearly labeled placeholders (`Enemy_Placeholder_A`, `TEXT_PLACEHOLDER`) and tell Raul what he needs to define.
-- The score may later feed a separate ASP.NET Core leaderboard API. Do not build online features now.
-- Target platform: **WebGL** (playable on itch.io), plus a Windows build. Keyboard + mouse and gamepad.
+O conteúdo criativo é meu. O mercado de jogos tem forte restrição ética e legal a conteúdo criativo gerado por IA.
 
-## Tech
+- **Nunca** escreva nomes (do jogo, de personagens, de inimigos, de itens, de lugares), falas, lore, textos narrativos, descrições, textos de tela de abertura ou final, nem textos de melhorias.
+- Onde precisar de texto, use um marcador explícito: `[[PLACEHOLDER: descrição do que vai aqui]]`.
+- Use nomes **funcionais** em identificadores de código: `CommonEnemy`, `GrabberEnemy`, `RangedEnemy`, `GeneralEnemy`, `SubweaponSlot`. Nunca invente nomes de lore.
+- **Não gere assets:** nada de imagens, modelos, texturas, áudio ou vozes. Use primitivas do Unity (cápsulas, cubos) e cores sólidas como arte provisória. Os assets finais serão licenciados e feitos por humanos.
+- Se uma tarefa exigir conteúdo criativo, pare e me pergunte.
 
-- **Unity 6 LTS**, C#, **URP**, **Input System** (actions built in code in `Core/GameInput.cs`, no `.inputactions` asset), **Unity Test Framework**.
-- No other packages without asking Raul first (explain why).
-- Third-party assets are chosen by Raul (human-made, properly licensed, e.g. CC0). Record every one, with author and license, in the README credits.
-- WebGL constraints: no threads, zero per-frame allocations in hot paths (object pooling for enemies, projectiles, VFX), modest draw calls and shader variants.
+## Como trabalhar comigo
 
-## Structure and conventions
+- Fale comigo em **português**. Código, comentários, nomes de arquivos e mensagens de commit em **inglês**.
+- **Uma etapa por vez.** Antes de codar, apresente um plano curto: o que vai criar, quais arquivos, quais decisões técnicas. Espere minha aprovação.
+- Depois de cada etapa, entregue:
+  1. a lista de arquivos criados ou alterados;
+  2. os passos exatos no Editor da Unity (cenas, prefabs, componentes, layers, referências a arrastar);
+  3. como testar (o que fazer em Play e o que devo ver acontecer);
+  4. o **porquê** das decisões técnicas mais importantes, em poucas linhas, para eu conseguir explicá-las numa entrevista.
+- Não avance para a próxima etapa ou marco sem minha aprovação.
+- Se algo não estiver no GDD ou estiver marcado como 🟡, **não invente**. Implemente de forma configurável com um valor provisório, deixe isso claro e me pergunte.
+- Quando montar cenas ou prefabs for trabalhoso, prefira me dar os passos no Editor. Proponha scripts de Editor só quando economizarem trabalho de verdade.
+- Sugira a mensagem de commit ao fim de cada etapa. Só faça commit quando eu pedir.
 
-```
-Assets/_Project/
-  Scripts/            assembly Game.Runtime (Game.Runtime.asmdef), namespaces Game.*
-    Core/             shared systems: health, damage, cooldowns, input, math
-    Player/           player movement, aim, combat
-    CameraSystem/     camera
-    (add: Combat/, Enemies/, Waves/, Upgrades/, UI/, Audio/, GameFlow/ as needed)
-  Tests/EditMode/     assembly Game.Tests.EditMode
-  Scenes/ Prefabs/ Data/ Art/ Audio/
-docs/                 ESTUDO.md (study guide), MONTAGEM-ETAPA-N.md (editor steps per milestone)
-```
+## Stack
 
-- Namespaces mirror folders: `Game.Core`, `Game.Player`, `Game.Enemies`...
-- **Rules in plain C#, Unity glue in MonoBehaviours.** Logic that can be tested without a scene goes in a plain class (see `HealthPool` vs `Health`, `Cooldown` taking `now` as a parameter) and gets EditMode tests.
-- Systems talk through **C# events and interfaces** (`IDamageable`), not by reaching into each other.
-- Inspector fields: `[SerializeField] private`, with `[Tooltip]`, `[Min]`/`[Range]` where useful. Tuning values live in the Inspector or in **ScriptableObjects** (`Data/`), not hard-coded.
-- No `FindObjectOfType` / `GameObject.Find` in gameplay code; wire references in the Inspector or through a small composition root.
-- Keep `Update` lean; cache components in `Awake`. Physics-driven logic goes in `FixedUpdate`, visuals and input in `Update`/`LateUpdate`.
+- Unity 6, C#.
+- Input System (pacote novo).
+- AI Navigation (NavMesh) para os inimigos.
+- Unity Test Framework (EditMode e PlayMode).
+- Render pipeline: URP. Confirme comigo na primeira sessão se o projeto já foi criado com URP.
+- Antes de adicionar qualquer pacote extra (por exemplo, Cinemachine), pergunte.
 
-## Verifying work (important)
+## Princípios de arquitetura
 
-Claude cannot click in the Unity Editor. Be honest about what was and was not verified.
+1. **Tudo configurável por dados.** Todo valor de gameplay fica em ScriptableObjects. Exemplos: `PlayerConfig`, `DashConfig`, `ComboConfig`, `EnemyConfig` (um por tipo), `WaveConfig`, `MatchConfig`, `ScoreConfig`, `DropTable`, `SubweaponConfig`, `UpgradeDefinition`, `BarkConfig`. Sem números mágicos no código.
+2. **Orientado a eventos.** Os sistemas se comunicam por eventos de jogo. Exemplos: amanhecer, início e fim de onda, inimigo morto, jogador atingido, dash, execução, general morto, combo alterado, item coletado. Escolha **uma** abordagem (C# events num serviço ou canais de eventos em ScriptableObject), justifique a escolha e use-a de forma consistente.
+3. **Máquinas de estados explícitas.**
+   - **Inimigos:** uma FSM base compartilhada com os estados `Chase`, `Telegraph`, `Attack`, `Recover`, `Dead` e `Banished`. Cada tipo acrescenta só o que é exclusivo dele (por exemplo, `KeepDistance`, `Grab`, `Retreat`). Transições globais, como o amanhecer, chegam por evento e funcionam a partir de qualquer estado.
+   - **Jogador:** `Normal`, `Attacking`, `Dashing`, `Grabbed` e `Dead`.
+   - O estado `Telegraph` precisa ser legível, com aviso visual e sonoro (provisório por enquanto).
+4. **Dano unificado.** Uma interface `IDamageable` e uma struct `DamageInfo` (quantidade, origem, direção, knockback, flags).
+5. **Atributos com modificadores.** Atributos do jogador que podem receber modificadores (somar, multiplicar). Isso prepara o sistema de melhorias desde o início.
+6. **Lógica pura separada de MonoBehaviour.** Regras testáveis ficam em classes C# simples, cobertas por testes EditMode: combo e multiplicador, cargas de dash, regras de coleta de subarmas, placar.
+7. **Pooling** para inimigos, projéteis, efeitos visuais e decals de sangue.
+8. **Tempo:** o hitstop não pode quebrar timers. Use tempo sem escala onde for necessário e explique a escolha.
+9. **Código limpo:** classes pequenas, namespaces, assembly definitions (`Runtime`, `Editor`, `Tests`), `[SerializeField] private` em vez de campos públicos, singletons mínimos e justificados.
 
-- **Compile errors:** after changing scripts, ask Raul to focus the Unity window (it recompiles), then read the Editor log:
-  - Windows: `%LOCALAPPDATA%\Unity\Editor\Editor.log`
-  - macOS: `~/Library/Logs/Unity/Editor.log`
-  Search it for `error CS`.
-- **Tests from the command line** (only when the project is closed in the Editor — Unity refuses to open a project twice):
+## Performance e qualidade de código
+
+- **Zero alocação desnecessária em loops** (`Update`, `FixedUpdate`, hot paths): cache de componentes no `Awake`; sem LINQ, strings dinâmicas ou boxing em caminhos críticos.
+- Padrões adequados a jogos (FSM, Observer/eventos, Command, Object Pooling, componentes) em vez de scripts monolíticos.
+- Matemática otimizada quando aplicável (por exemplo, `sqrMagnitude` em vez de `magnitude` para comparar distâncias). Lógica de física no `FixedUpdate`; input e visual no `Update`/`LateUpdate`.
+- Nada de `FindObjectOfType` / `GameObject.Find` no gameplay: referências pelo Inspector ou por uma composition root pequena.
+- Campos com `[Tooltip]` e `[Min]`/`[Range]` onde ajudar.
+- **Sem código morto e sem comentários óbvios.** Comente só o *porquê* de decisões de arquitetura ou fórmulas.
+
+## Verificação do trabalho
+
+Claude não clica no Editor da Unity. Seja honesto sobre o que foi e o que não foi verificado.
+
+- **Erros de compilação:** depois de mudar scripts, peça para eu focar a janela da Unity (ela recompila) e leia o log procurando `error CS`: `%LOCALAPPDATA%\Unity\Editor\Editor.log`.
+- **Testes por linha de comando** (só com o projeto fechado no Editor):
   ```
-  "<Unity.exe path>" -batchmode -projectPath . -runTests -testPlatform EditMode -testResults TestResults/editmode.xml -logFile -
+  "<Unity.exe>" -batchmode -projectPath . -runTests -testPlatform EditMode -testResults TestResults/editmode.xml -logFile -
   ```
-  On Windows the editor is usually under `C:\Program Files\Unity\Hub\Editor\<version>\Editor\Unity.exe`. Ask Raul for the exact version folder the first time. Add `TestResults/` to `.gitignore` if you create it.
-- Anything that needs the scene (feel, visuals, collisions) is verified by Raul in Play Mode: give him a short, concrete checklist of what to try.
-- Scene and prefab setup: write step-by-step editor instructions in `docs/MONTAGEM-ETAPA-N.md`. Where it saves real work and stays readable, an Editor script (in an `Editor/` folder with its own editor-only asmdef) may build prefabs or scenes, but prefer manual steps Raul learns from.
-- Use the Unity Profiler (ask Raul to capture) to back any performance claim before it goes in the README.
+  O Editor fica em `C:\Program Files\Unity\Hub\Editor\<versão>\Editor\Unity.exe`; pergunte a versão na primeira vez. `TestResults/` fica no `.gitignore`.
+- O que depende da cena (feel, visual, colisões) eu verifico em Play Mode, com um checklist curto e concreto.
+- Afirmações de performance no README só com captura do Profiler.
+
+## Documentação
+
+- `docs/MONTAGEM-ETAPA-N.md`: passos no Editor de cada etapa (em português).
+- `docs/ESTUDO.md`: ao fim de cada etapa aprovada, atualize com os conceitos, o porquê das decisões, perguntas de entrevista e exercícios (em português).
+- `README.md` (em inglês, para recrutadores): decisões de engenharia, padrões usados, otimizações e **créditos de todos os assets de terceiros** (autor e licença). Em "Built so far" entra **só o que está pronto**; o resto fica em "Planned".
 
 ## Git
 
-- One branch per milestone (`etapa-2-combate`, ...), then a PR to `main` that Raul merges.
-- **Never commit before Raul has reviewed the changes and explicitly said OK.** Show what changed (files and a short summary, or the diff) and wait.
-- Atomic commits with **Conventional Commits**: `type(scope): description`, types like `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `chore`. Description in Portuguese, stating the technical impact. Example: `feat(combat): implementa buffer de input para ataque pesado`.
-- Add the trailer `Co-authored-by: Claude <noreply@anthropic.com>` only on commits where Claude actually wrote or changed code.
-- Never commit `Library/`, `Temp/`, `Logs/`, `UserSettings/`, builds.
-- The README lists **only what is built** under "Built so far"; future work stays under "Planned". Never claim a feature that does not exist.
+- Trabalhe e faça push direto no `main`, sem branches de etapa.
+- **Nunca faça commit antes da minha revisão e do meu OK explícito.** Mostre o que mudou e espere.
+- Commits atômicos em **Conventional Commits**: `type(scope): description` (`feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `chore`), descrevendo o impacto técnico.
+- `Co-authored-by: Claude` só nos commits em que o Claude escreveu ou alterou código de verdade, para o histórico mostrar que eu conduzi a arquitetura.
+- Nunca commite `Library/`, `Temp/`, `Logs/`, `UserSettings/` nem builds.
 
-## Roadmap (systems; content and design values come from Raul)
+## Marcos (roadmap)
 
-| # | Milestone | Systems to build |
-| --- | --- | --- |
-| 1 | Movement, aim, dodge, camera, health, input | Written. **Not yet compiled/tested in Unity** — first task is to verify it (see `docs/MONTAGEM-ETAPA-1.md`). |
-| 2 | Combat and enemy AI | Melee attack/combo system with data-driven timings and hitboxes, input buffering, hit-feedback pipeline (hit-stop, knockback, flash, particles, sound, camera trauma), a reusable finite state machine for enemy AI with one placeholder enemy to exercise it, damage to and from the player, player death event. Raul defines combo length, timings and enemy behavior. Tests for FSM transitions and damage rules. |
-| 3 | Waves and progression | Wave spawner reading ScriptableObject wave definitions, object pooling, enemy archetype data (ScriptableObjects), upgrade system (ScriptableObject upgrades, choose-one-of-N flow), score and combo multiplier. Raul authors the waves, enemy types and upgrades. |
-| 4 | Game flow and UI | Main menu, pause, options (master/music/SFX volume, control remapping saved as JSON overrides, screen-shake toggle), HUD (health, dodge cooldown, wave, score), game-over and victory states, local high score (PlayerPrefs), a text-sequence system for intro/ending screens whose text Raul writes. |
-| 5 | Polish and release | Integrate the assets Raul picks, lighting, WebGL performance pass with Profiler evidence, Windows + WebGL builds, itch.io page (text by Raul), gameplay GIF, final README, portfolio entry. |
-
-After milestone 5, the game goes into Raul's portfolio site (repo `Guitts8/guitts8.github.io`, section `#jogos`): the site is bilingual — every visible text exists twice as `data-l="en"` / `data-l="pt"` siblings — and the game replaces the reserved card in the "game projects" grid. The three resumes (game dev, junior software, cybersecurity) also get a line for it.
-
-## How to start each milestone
-
-1. Read `docs/ESTUDO.md` for what exists.
-2. Propose a short plan (systems, files, scene changes, tests, what content Raul needs to define) and wait for Raul's OK before writing code.
-3. Implement on the milestone branch with tests for the plain-C# rules.
-4. Write `docs/MONTAGEM-ETAPA-N.md` and the play-test checklist.
-5. After Raul confirms it works, update `docs/ESTUDO.md` and the README, show him the changes, and commit only after his OK.
-
----
-
-# Diretrizes de Desenvolvimento e Portfólio de Jogos
-
-*Escritas por Raul. Têm prioridade sobre o resto deste arquivo.*
-
-Este repositório faz parte de um portfólio profissional voltado para a indústria de desenvolvimento de jogos (estúdios Indies, AA e AAA). Como você (Claude Code) atuará como coautor nos commits deste projeto, siga estritamente as regras abaixo para garantir que o código reflita boas práticas de engenharia de jogos, alta performance e transparência ética.
-
-## 1. Papel da IA e Limites de Escopo
-- **Foco Exclusivo em Código e Ferramentas:** Atue estritamente como assistente de engenharia de software (arquitetura, lógica de gameplay, shaders, ferramentas de editor, testes e refatoração).
-- **Proibição de Conteúdo Criativo/Assets:** Nunca gere roteiros, diálogos, lore, nomes de personagens, textos narrativos ou sugestões de assets visuais/sonoros gerados por IA. O mercado de jogos tem forte restrição ética e legal quanto a isso. Toda parte criativa e de Game Design será feita exclusivamente por mim.
-
-## 2. Padrões de Performance e Qualidade (Game Dev)
-Recrutadores técnicos de estúdios de jogos avaliam rigorosamente a otimização e o gerenciamento de recursos. Todo código sugerido ou refatorado deve priorizar:
-- **Zero Alocação Desnecessária em Loop:** Evite criar lixo para o Garbage Collector (GC) dentro de loops de atualização contínua (`Update`, `FixedUpdate`, `Tick`, `_process`, `_physics_process`). Cache referências de componentes e evite LINQ, strings dinâmicas ou boxing em caminhos críticos (hot paths).
-- **Arquitetura Limpa e Desacoplada:** Priorize padrões adequados para jogos (State Machines, Observer/Events, Command, Object Pooling, Component-based design) em vez de scripts monolíticos.
-- **Matemática e Física:** Use operações otimizadas (ex: comparação de distâncias ao quadrado `sqrMagnitude` em vez de raiz quadrada quando aplicável) e respeite a separação entre lógica de renderização e passo fixo de física.
-- **Sem Código Morto ou "Alucinado":** Não deixe comentários óbvios gerados por IA explicando linha por linha o que o código faz. Comente apenas o *porquê* de decisões arquiteturais complexas ou fórmulas matemáticas.
-
-## 3. Fluxo de Git e Commits
-- **Commits Atômicos e Humanos:** Antes de sugerir ou executar qualquer `git commit`, aguarde minha revisão explícita das alterações.
-- **Mensagens de Commit Claras:** Escreva mensagens de commit objetivas seguindo o padrão Conventional Commits (ex: `feat(combat): implementa buffer de input para ataque pesado`, `perf(pooling): reduz alocacao de memoria no spawn de projeteis`). Descreva o impacto técnico da mudança, evitando textos genéricos ou prolixos.
-- **Transparência:** Mantenha a assinatura padrão de coautoria (`Co-authored-by: Claude`) apenas nos commits em que houve colaboração real de código, garantindo que o histórico demonstre que eu conduzi a arquitetura e você auxiliou na implementação.
-
-## 4. Documentação (README)
-- Sempre que atualizarmos o `README.md`, destaque as decisões de engenharia, padrões de projeto utilizados, otimizações de performance implementadas e dê os devidos créditos aos criadores dos assets de terceiros utilizados.
+- **M1, versão mínima jogável:** movimento em primeira pessoa, dash com cargas, combo corpo a corpo com game feel, vida e dano, inimigo comum com a FSM base, ondas e spawn, amanhecer e vitória, pontuação com combo e aura, fluxo mínimo de telas. Arte provisória.
+- **M2, combate completo:** subarmas (dois espaços, munição, regras de coleta com testes), sistema de projéteis compartilhado, objetos quebráveis com tabelas de drop, decals de sangue com pooling, indicadores de dano direcional e som posicional.
+- **M3, inimigos:** especial de longe (projéteis, manter distância), especial de perto (agarrão, estado `Grabbed` do jogador, imunidade), generais (dois por partida, raiva, recuo ao amanhecer), limites de spawn por tipo.
+- **M4, meta e narrativa:** sistema de melhorias (modificadores e eventos; conteúdo definido por mim), execução (formato a definir), sistema de falas (chance, tempo mínimo, prioridade, legendas), telas de abertura e final com placeholders, placar local persistente em JSON com entrada de nome.
+- **M5, polimento:** progressão de luz da noite ao amanhecer, integração dos assets licenciados, áudio, ajuste de valores.
