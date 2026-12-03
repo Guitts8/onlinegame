@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace Game.Core
+namespace Game.Core.Damage
 {
     /// <summary>
     /// Health for any GameObject. Other systems listen to its events instead of polling it:
@@ -24,7 +24,7 @@ namespace Game.Core
         public float Normalized => Pool.Normalized;
         public bool IsDead => Pool.IsDead;
 
-        /// <summary>While true, hits are ignored. The dodge turns this on during its invulnerability window.</summary>
+        /// <summary>While true, hits are ignored. The dash and the post-hit grace period turn this on.</summary>
         public bool Invulnerable { get; set; }
 
         // Created on first use so other components can read health in their own Awake.

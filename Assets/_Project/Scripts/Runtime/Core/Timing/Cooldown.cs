@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Game.Core
+namespace Game.Core.Timing
 {
     /// <summary>
     /// A reusable timer for "can I do this again yet?" questions (dodge, attacks, abilities).
