@@ -1,71 +1,87 @@
 # onlinegame *(working title)*
 
-A short, single-player, top-down 3D arena action game set in a dark-fantasy world, made in **Unity 6 with C#**. Enemies arrive in waves; runs are short and end with a score.
+A short, single-player, **first-person** melee arena action game set in a dark medieval fantasy world, made in **Unity 6 with C#**. Enemies arrive in waves from every side; the goal is to survive until dawn. Runs last 3 to 5 minutes and end with a score on a local leaderboard.
 
-> **Status: in development — milestone 1 of 5.** A playable WebGL build on itch.io is planned for milestone 5. This README lists what is built and what is planned; nothing under "Planned" is finished yet.
+> **Status: in development — milestone 1 of 5.** This README lists what is built and what is planned; nothing under "Planned" is finished yet.
 
 ## Built so far
 
-**Milestone 1 — movement, aim, dodge and camera**
+**Foundations**
 
-- Camera-relative movement on a `CharacterController`, with separate acceleration and deceleration for responsive control.
-- Aim with mouse or gamepad right stick; the last device used takes over automatically.
-- Dodge roll driven by an `AnimationCurve`, with an invulnerability window and a cooldown.
-- Top-down follow camera with aim lead and screen shake.
-- Health and damage system, and all input defined in code with the Input System (keyboard + mouse and gamepad at the same time).
-- 17 EditMode unit tests.
+- Match-wide event hub (`GameEvents`) owned by a per-match composition root (`MatchContext`), with no global static state.
+- Generic component pool on top of Unity's `ObjectPool<T>`, with prewarming and spawn/despawn callbacks.
+- Unified damage contract: `IDamageable` and an immutable `DamageInfo` struct (amount, point, direction, knockback, source, flags).
+- Health split into pure rules (`HealthPool`) and a component that raises events (`Health`).
+- Stats with add and multiply modifiers, removable by source, ready for the upgrade system.
+- Assembly definitions for runtime, editor and test code; EditMode unit tests for every piece of pure logic.
+
+**First-person controller**
+
+- Movement on a `CharacterController` with separate acceleration and deceleration, gravity with ground snapping, and a move-speed `Stat` that upgrades can modify.
+- Mouse and gamepad look; yaw turns the body, pitch only tilts the head.
+- All tuning values in a `PlayerConfig` ScriptableObject; input through one Input System actions asset.
+- Editor tool that generates the grey-box test scene from code.
 
 ## Engineering decisions
 
 | Decision | Why |
 | --- | --- |
-| `CharacterController` instead of a `Rigidbody` for the player | Action games need instant, deterministic response; physics forces would add slide and latency. Gravity is handled explicitly. |
-| Rules in plain C# classes, Unity glue in components (`HealthPool` / `Health`, `Cooldown`) | The rules run in unit tests without a scene. `Cooldown` receives the current time as a parameter, so tests control time. |
-| Observer pattern: `Health` raises `Changed`, `Damaged`, `Died` events | UI, VFX and game flow react without the health system knowing they exist. |
-| `IDamageable` interface and a `readonly struct DamageInfo` passed by `in` | Any hittable object shares one contract; hit data is immutable and passed without copies. |
-| Dodge peak speed computed from the area under its speed curve | The curve's shape can be tuned freely while the dodge always covers the exact distance set in the Inspector. |
-| Mouse aim projected onto a ground `Plane` instead of raycasting colliders | Aim stays stable when the cursor passes over walls or enemies; no physics query per frame. |
-| Camera follows in `LateUpdate`; shake uses trauma² with Perlin noise | Following after all `Update` calls avoids one-frame lag jitter. Squared trauma keeps small hits subtle; Perlin noise keeps motion smooth. |
-| Input actions built in code, single instance reset with `RuntimeInitializeOnLoadMethod` | Bindings are reviewable in diffs; the reset keeps play sessions clean when domain reload is disabled. |
-| Assembly definitions for runtime code and tests | Faster incremental compiles; tests never ship in builds. |
+| Plain C# events on one `GameEvents` instance per match, handed out by `MatchContext` | Typed events are easy to trace ("Find all references" shows every listener) and cost nothing to raise with struct payloads. One instance per match means nothing to reset between runs, which matters because domain reload is disabled for fast iteration. |
+| Composition root instead of singletons | Dependencies are visible in the Inspector and each system can be tested on its own. |
+| Rules in plain C# classes, Unity glue in components (`HealthPool` / `Health`, `Cooldown`, `Stat`) | The rules run in unit tests without a scene. Time is passed in as a parameter, so tests control it. |
+| `IDamageable` interface and a `readonly struct DamageInfo` passed by `in` | Any hittable object shares one contract; hit data is immutable and passed without copies or allocations. |
+| `Stat` computes `(base + adds) × multipliers` and caches the result | Flat bonuses are boosted by percentage bonuses, the order players expect. Stats are read every frame and changed rarely, so the value is only recomputed after a change. |
+| `ComponentPool<T>` wraps `UnityEngine.Pool.ObjectPool<T>` | Reuses a tested pool and adds what the game needs: placement before activation and `IPoolable` reset callbacks. The double-release check only runs in development builds. |
+| Assembly definitions for runtime, editor and tests | Faster incremental compiles; tests and editor tools never ship in builds. |
+| One `PlayerInputReader` is the only player component that knows the Input System | Bindings and devices can change without touching movement or combat code. |
+| Mouse delta used as-is, stick input scaled by delta time | Mouse delta is already one frame of movement; scaling it by time would make sensitivity depend on frame rate. The stick is a rate. |
+| `CharacterController` moved in `Update`, look on unscaled time | The controller is not simulated by the physics step, so moving it every rendered frame keeps body and camera in sync. Look ignores time scale so hitstop never freezes the player's aim. |
+| Acceleration with a fixed rate (`MoveTowards`) instead of a lerp | Reaches top speed in a predictable time, independent of frame rate. |
+| Test scene generated by an Editor script | Unity writes the scene file with valid references; the layout is reproducible and reviewable in a diff. |
 
 ## Performance
 
 - Gameplay update loops use only structs and cached components, with no LINQ, string building or boxing, to avoid garbage-collector allocations per frame. Profiler captures will be added here to back this up once the game has enemies and effects.
-- Object pooling is planned for enemies, projectiles and VFX (milestone 3), which matters most for the WebGL target.
 
 ## Planned
 
 | Milestone | Systems |
 | --- | --- |
-| 2 | Melee combat with data-driven timings and hitboxes, input buffering, hit-feedback pipeline (hit-stop, knockback, particles, sound, screen shake), reusable finite state machine for enemy AI |
-| 3 | Wave spawner from ScriptableObject definitions, object pooling, enemy archetype data, upgrade system, score and combo multiplier |
-| 4 | Menus, pause, options (volume, control remapping, screen-shake toggle), HUD, game over and victory, local high score |
-| 5 | Art and audio integration, lighting, WebGL performance pass with Profiler evidence, itch.io release, gameplay GIF |
+| 1 | Dash with stamina charges, melee combo with hitstop and knockback, player health, common enemy on a shared state machine, waves and spawning, dawn and victory, combo-based scoring, minimal screen flow |
+| 2 | Throwable sub-weapons with ammo and pickup rules, shared projectile system, breakable props with drop tables, pooled blood decals, directional damage indicators, positional audio |
+| 3 | Ranged and grabbing special enemies, two generals per match with an enraged state, per-type spawn limits |
+| 4 | Upgrade choice between waves, executions, voice-line system with subtitles, intro and ending screens, persistent local leaderboard |
+| 5 | Night-to-dawn lighting progression, licensed art and audio, tuning |
 
 ## Tech
 
-- Unity 6 (LTS), C#, Universal Render Pipeline
-- Input System (actions built in code)
-- Unity Test Framework (EditMode tests)
+- Unity 6, C#, Universal Render Pipeline
+- Input System, AI Navigation (NavMesh)
+- Unity Test Framework (EditMode and PlayMode)
 
 ## Project structure
 
 ```
 Assets/_Project/
   Scripts/
-    Core/           health, damage, cooldowns, input, shared math
-    Player/         movement, dodge, aim
-    CameraSystem/   follow camera and screen shake
-  Tests/EditMode/   unit tests for the rules above
+    Runtime/
+      Core/       damage, events, pooling, stats, timing
+      GameFlow/   match composition root
+      Player/     first-person movement, look and input
+    Editor/       editor tools (test scene builder)
+  Tests/
+    EditMode/     unit tests for pure logic
+    PlayMode/     scene tests
+    Support/      helper components used by tests
+  Input/          Input System actions
   Scenes/  Prefabs/  Data/  Art/  Audio/
 ```
 
 ## Running it
 
-1. Open the project with Unity 6 (LTS) through Unity Hub.
-2. Open the scene in `Assets/_Project/Scenes/`.
-3. Press Play. Controls: **WASD** move, **mouse** aim, **Space** dodge. Gamepad: left stick move, right stick aim, **A / Cross** dodge.
+1. Open the project with Unity 6 (6000.6.12f1) through Unity Hub.
+2. Open `Assets/_Project/Scenes/Sandbox.unity` and press Play. Controls: **WASD** move, **mouse** look. Gamepad: left stick move, right stick look.
+3. To rebuild the test scene: **Tools → Game → Create Sandbox Scene**.
 4. Tests: **Window → General → Test Runner → EditMode → Run All**.
 
 ## Credits
