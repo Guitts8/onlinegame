@@ -1,8 +1,11 @@
+using Game.Core.Damage;
 using Game.Player;
+using Game.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 namespace Game.Editor
 {
@@ -14,6 +17,7 @@ namespace Game.Editor
     {
         private const string ScenePath = "Assets/_Project/Scenes/Sandbox.unity";
         private const string PlayerConfigPath = "Assets/_Project/Data/PlayerConfig.asset";
+        private const string DashConfigPath = "Assets/_Project/Data/DashConfig.asset";
         private const string ControlsPath = "Assets/_Project/Input/GameControls.inputactions";
 
         private const float ArenaHalfSize = 25f;
@@ -45,10 +49,12 @@ namespace Game.Editor
             // assets nothing references, which would leave these references destroyed.
             // Controls are loaded as a plain Object so this assembly does not need a reference to the Input System.
             Object controls = AssetDatabase.LoadAssetAtPath<Object>(ControlsPath);
-            PlayerConfig config = LoadOrCreatePlayerConfig();
+            var playerConfig = LoadOrCreateConfig<PlayerConfig>(PlayerConfigPath);
+            var dashConfig = LoadOrCreateConfig<DashConfig>(DashConfigPath);
 
             BuildArena();
-            BuildPlayer(FindCamera(scene), config, controls);
+            PlayerDash dash = BuildPlayer(FindCamera(scene), playerConfig, dashConfig, controls);
+            BuildHud(dash);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddToBuildScenes(ScenePath);
@@ -56,13 +62,13 @@ namespace Game.Editor
         }
 
         // An existing config is kept, so values tuned in Play Mode are never overwritten.
-        private static PlayerConfig LoadOrCreatePlayerConfig()
+        private static T LoadOrCreateConfig<T>(string path) where T : ScriptableObject
         {
-            var config = AssetDatabase.LoadAssetAtPath<PlayerConfig>(PlayerConfigPath);
+            var config = AssetDatabase.LoadAssetAtPath<T>(path);
             if (config != null) return config;
 
-            config = ScriptableObject.CreateInstance<PlayerConfig>();
-            AssetDatabase.CreateAsset(config, PlayerConfigPath);
+            config = ScriptableObject.CreateInstance<T>();
+            AssetDatabase.CreateAsset(config, path);
             AssetDatabase.SaveAssets();
             return config;
         }
@@ -93,7 +99,7 @@ namespace Game.Editor
                 new Vector3(10f, 0.7f, 4.6f), new Vector3(-15f, 0f, 0f), new Vector3(3f, 0.2f, 6f));
         }
 
-        private static void BuildPlayer(Camera camera, PlayerConfig config, Object controls)
+        private static PlayerDash BuildPlayer(Camera camera, PlayerConfig config, DashConfig dashConfig, Object controls)
         {
             var player = new GameObject("Player");
             player.transform.position = new Vector3(0f, 0.05f, 0f);
@@ -103,9 +109,12 @@ namespace Game.Editor
             controller.radius = 0.4f;
             controller.height = 2f;
 
+            player.AddComponent<Health>();
+            player.AddComponent<PlayerStateMachine>();
             var input = player.AddComponent<PlayerInputReader>();
             var motor = player.AddComponent<PlayerMotor>();
             var look = player.AddComponent<PlayerLook>();
+            var dash = player.AddComponent<PlayerDash>();
 
             // The CharacterController is the player's only collider; a second one would collide with it.
             GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
@@ -128,6 +137,28 @@ namespace Game.Editor
             SetReference(motor, "config", config);
             SetReference(look, "config", config);
             SetReference(look, "head", head);
+            SetReference(dash, "config", dashConfig);
+            return dash;
+        }
+
+        private static void BuildHud(PlayerDash dash)
+        {
+            var hud = new GameObject("HUD", typeof(Canvas), typeof(CanvasScaler));
+            hud.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = hud.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+
+            var charges = new GameObject("DashCharges", typeof(RectTransform));
+            var rect = (RectTransform)charges.transform;
+            rect.SetParent(hud.transform, false);
+            rect.anchorMin = new Vector2(0.5f, 0f);
+            rect.anchorMax = new Vector2(0.5f, 0f);
+            rect.anchoredPosition = new Vector2(0f, 80f);
+
+            var view = charges.AddComponent<DashChargesView>();
+            SetReference(view, "dash", dash);
+            SetReference(view, "barSprite", AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd"));
         }
 
         private static void CreateBlock(
