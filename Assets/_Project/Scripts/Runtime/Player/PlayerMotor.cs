@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Game.Player
 {
     /// <summary>
-    /// Walking and gravity on a <see cref="CharacterController"/>. Movement is relative to where the body faces,
+    /// Walking, jumping and gravity on a <see cref="CharacterController"/>. Movement is relative to where the body faces,
     /// which <see cref="PlayerLook"/> controls.
     /// </summary>
     [RequireComponent(typeof(CharacterController), typeof(PlayerInputReader))]
@@ -15,6 +15,7 @@ namespace Game.Player
 
         private CharacterController _controller;
         private PlayerInputReader _input;
+        private JumpRules _jump;
         private Vector3 _horizontalVelocity;
         private float _verticalSpeed;
 
@@ -26,6 +27,7 @@ namespace Game.Player
             _controller = GetComponent<CharacterController>();
             _input = GetComponent<PlayerInputReader>();
             MoveSpeed = new Stat(config.MoveSpeed);
+            _jump = new JumpRules(config.AirJumps, config.CoyoteTime, config.JumpBufferTime);
         }
 
         // A CharacterController is not simulated by the physics step: it only moves when Move is called.
@@ -34,19 +36,38 @@ namespace Game.Player
         private void Update()
         {
             float deltaTime = Time.deltaTime;
+            bool grounded = _controller.isGrounded;
+            _jump.Tick(deltaTime, grounded);
 
+            Walk(deltaTime);
+            if (_input.JumpPressed) _jump.Press();
+            _verticalSpeed = _jump.TryJump() switch
+            {
+                JumpKind.Ground => FirstPersonMath.JumpSpeed(config.JumpHeight, config.RiseGravity),
+                JumpKind.Air => FirstPersonMath.JumpSpeed(config.AirJumpHeight, config.RiseGravity),
+                _ => StepGravity(grounded, deltaTime)
+            };
+
+            Vector3 velocity = _horizontalVelocity;
+            velocity.y = _verticalSpeed;
+            _controller.Move(velocity * deltaTime);
+        }
+
+        private void Walk(float deltaTime)
+        {
             // A stick pushed diagonally can read above 1; clamping keeps every direction at the same top speed.
             Vector2 input = Vector2.ClampMagnitude(_input.Move, 1f);
             Vector3 wishDirection = transform.right * input.x + transform.forward * input.y;
 
             _horizontalVelocity = FirstPersonMath.StepHorizontalVelocity(
                 _horizontalVelocity, wishDirection * MoveSpeed.Value, config.Acceleration, config.Deceleration, deltaTime);
-            _verticalSpeed = FirstPersonMath.StepVerticalSpeed(
-                _verticalSpeed, _controller.isGrounded, config.Gravity, config.MaxFallSpeed, config.GroundedStickSpeed, deltaTime);
+        }
 
-            Vector3 velocity = _horizontalVelocity;
-            velocity.y = _verticalSpeed;
-            _controller.Move(velocity * deltaTime);
+        private float StepGravity(bool grounded, float deltaTime)
+        {
+            float gravity = FirstPersonMath.GravityFor(_verticalSpeed, config.RiseGravity, config.FallGravity);
+            return FirstPersonMath.StepVerticalSpeed(
+                _verticalSpeed, grounded, gravity, config.MaxFallSpeed, config.GroundedStickSpeed, deltaTime);
         }
     }
 }
