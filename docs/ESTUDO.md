@@ -162,5 +162,81 @@ A Unity não deixa `AddComponent` de um script que está num assembly só de Edi
 ### Exercícios (para fixar mexendo no código)
 
 1. Adicione um multiplicador de sensibilidade separado para o eixo vertical no `PlayerConfig` e cubra com um teste em `FirstPersonMathTests`.
-2. Acrescente uma ação `Sprint` (Shift) que aplica um `StatModifier` de multiplicação no `MoveSpeed` enquanto está pressionada e o remove ao soltar.
+2. Acrescente uma ação `Sprint` (Ctrl esquerdo) que aplica um `StatModifier` de multiplicação no `MoveSpeed` enquanto está pressionada e o remove ao soltar.
 3. Troque o `MoveTowards` por um `Lerp` com fator fixo, jogue em Play e compare a sensação de parada. Depois volte.
+
+---
+
+## Etapa 3 — pulo, dash com cargas e estados do jogador
+
+### Mapa dos arquivos
+
+| Arquivo | Responsabilidade |
+| --- | --- |
+| `Input/GameControls.inputactions` | Ações novas `Jump` (Espaço / A) e `Dash` (Shift esquerdo / B) |
+| `Runtime/Player/PlayerConfig.cs` | Pulo por altura e tempo até o topo, multiplicador da queda, pulos no ar, coyote time e buffer; a gravidade fixa saiu |
+| `Runtime/Player/FirstPersonMath.cs` | Velocidade de saída (`JumpSpeed`), gravidade pelo tempo até o topo (`JumpGravity`) e escolha da gravidade de subida ou de queda (`GravityFor`) |
+| `Runtime/Player/JumpRules.cs` / `JumpKind.cs` | Regras puras do pulo: chão ou ar, coyote time, buffer e recarga do pulo duplo |
+| `Runtime/Player/PlayerMotor.cs` | Aplica o pulo e a gravidade; API de movimento forçado (`BeginForcedMove` / `EndForcedMove`) para o dash e, depois, o knockback |
+| `Runtime/Player/DashConfig.cs` | ScriptableObject do dash: cargas, recarga, distância, duração, manter altura no ar, invulnerabilidade |
+| `Runtime/Player/DashCharges.cs` | Regras puras das cargas de estamina, com recarga uma por vez |
+| `Runtime/Player/PlayerDash.cs` | Lê o input, gasta a carga, liga a invulnerabilidade e comanda o motor |
+| `Runtime/Player/PlayerState.cs` / `PlayerStateRules.cs` / `PlayerStateMachine.cs` | FSM do jogador: os estados, a tabela de transições permitidas e o componente que guarda o estado atual |
+| `Runtime/UI/DashChargesView.cs` | HUD provisório das cargas, uma barra por carga criada por código |
+| `Editor/SandboxSceneBuilder.cs` | Agora acrescenta `Health`, a FSM, o dash, o `DashConfig` e o HUD |
+| `Tests/EditMode/JumpRulesTests.cs`, `DashChargesTests.cs`, `PlayerStateRulesTests.cs` | Testes das regras novas |
+
+### Conceitos e decisões
+
+**1. Pulo configurado por altura e tempo, não por gravidade (`JumpGravity`, `JumpSpeed`).**
+Quem ajusta o pulo pensa em "quão alto" e "quão rápido", não em m/s². De `h = g·t²/2` sai `g = 2h/t²`, e de `v² = 2gh` sai a velocidade de saída. Com 1,6 m e 0,28 s, a gravidade de subida fica perto de 41 m/s². Mudou um número, o outro continua exato. Isso substitui a gravidade fixa de 25 da Etapa 2.
+
+**2. Queda mais pesada que a subida (`GravityFor`).**
+Com a mesma gravidade nos dois sentidos, o pulo é uma parábola simétrica e parece flutuar no topo ("pulo de RPG"). Multiplicar a gravidade a partir do topo (1,6×) faz o jogador subir seco e despencar. A regra usa `verticalSpeed > 0`, então o topo já conta como queda.
+
+**3. Coyote time e buffer de input (`JumpRules`).**
+São duas tolerâncias de alguns frames que fazem o controle parecer "responsivo": o pulo ainda funciona logo depois de sair da borda (coyote) e o aperto um pouco antes de pousar não se perde (buffer). Os timers **contam para cima** a partir do evento ("há quanto tempo apertei"), e não para baixo até zero; assim uma janela de 0 s ainda aceita o aperto do próprio frame.
+
+**4. Pulo duplo sem desperdício.**
+Um aperto vira pulo do chão se possível, senão pulo no ar. Ele só fica guardado no buffer quando nenhum dos dois está disponível. Como o pulo no ar só recarrega no chão, onde o pulo do chão tem prioridade, o buffer nunca gasta o pulo duplo um instante antes de pousar. Depois de um pulo do chão, a janela de coyote é zerada, para não dar um segundo pulo "do chão" no meio da subida.
+
+**5. Cargas com recarga sequencial (`DashCharges`).**
+Uma carga enche por vez. Gastar uma carga enquanto outra enche **mantém** o progresso dela. Um frame muito longo pode recarregar várias, mas nunca passa do máximo, e a sobra de tempo é descartada quando o tanque enche (senão a próxima carga já começaria adiantada). É C# puro, então cada regra tem teste.
+
+**6. FSM do jogador como enum + tabela de regras.**
+`PlayerStateRules.CanTransition` é uma função pura com as transições permitidas; o componente só guarda o estado e pergunta à tabela. Hoje existem `Normal` e `Dashing`. `Attacking`, `Grabbed` e `Dead` entram quando forem usados, e o "dash interrompe ataque" do GDD vira uma linha na tabela.
+
+**7. Movimento forçado no motor (`BeginForcedMove`).**
+O dash não move o `CharacterController` por conta própria; ele pede ao motor uma velocidade fixa por um tempo. Um único componente chama `Move`, então colisão, gravidade e o "grudar no chão" continuam num lugar só. O knockback vai usar a mesma API. Ao sair, a velocidade é limitada à de caminhada, para o dash terminar seco em vez de escorregar.
+
+**8. Ordem de execução (`[DefaultExecutionOrder(100)]` no motor).**
+O motor roda depois de quem o comanda. O dash começa no mesmo frame em que o Shift foi apertado, sem um frame de atraso.
+
+**9. Dash em tempo com escala.**
+A visão usa tempo sem escala, mas o dash, a recarga e a invulnerabilidade usam `Time.deltaTime`. No hitstop tudo isso congela junto com o mundo: o dash não "anda sozinho" e a invulnerabilidade não acaba enquanto a tela está parada.
+
+**10. Dash no ar mantém a altura (`HoldHeightInAir`).**
+Durante o dash no ar a gravidade pausa, então ele vai reto e serve para atravessar vãos. Depois do dash a velocidade vertical é zero e a queda começa com a gravidade de queda. O pulo duplo continua disponível.
+
+**11. HUD por polling, com barras criadas por código (`DashChargesView`).**
+O HUD lê as cargas a cada frame em vez de ouvir eventos: são poucos valores, e o `Image` só se reconstrói quando o valor muda de verdade. As barras são criadas no `Start`, uma por carga, então mudar `MaxCharges` no asset não exige mexer na cena.
+
+**12. Ponto em aberto: invulnerabilidade com um único booleano.**
+`Health.Invulnerable` é um bool só. Na Etapa 4, a invulnerabilidade pós-dano e a do dash vão disputá-lo (uma pode desligar a da outra). A correção planejada é trocar por um contador ou por fontes separadas.
+
+### Perguntas de entrevista
+
+1. Como você calcula a velocidade de saída de um pulo para ele chegar a uma altura exata? E a gravidade para ele chegar ao topo num tempo exato?
+2. Por que usar uma gravidade maior na queda do que na subida?
+3. O que é coyote time? E buffer de input? Por que eles fazem o controle parecer melhor?
+4. Como o seu pulo duplo evita gastar o segundo pulo quando o jogador aperta um pouco antes de pousar?
+5. Por que o dash pede o movimento ao motor em vez de chamar `CharacterController.Move` ele mesmo?
+6. Por que o dash usa tempo com escala e a visão usa tempo sem escala?
+7. Como a sua FSM do jogador impede um dash no meio de outro dash? Como você acrescentaria "o dash pode interromper um ataque"?
+8. Por que a sobra de tempo é descartada quando as cargas enchem?
+
+### Exercícios (para fixar mexendo no código)
+
+1. Adicione pulo de altura variável: se o botão for solto enquanto sobe, multiplique a velocidade vertical por um fator do `PlayerConfig`. Cubra a regra com um teste.
+2. Faça a velocidade vertical zerar quando a cabeça bate no teto (`CollisionFlags.Above` do `CharacterController`). Teste pulando embaixo de uma plataforma.
+3. Mude `Air Jumps` para 2 no Inspector e jogue. Depois escreva um teste em `JumpRulesTests` para um pulo triplo.
