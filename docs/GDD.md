@@ -61,6 +61,7 @@ Todo valor numérico citado aqui é configurável no código. Os números marcad
 | --- | --- |
 | Câmera | Primeira pessoa. |
 | Ataque corpo a corpo | Combo de ataques, **ilimitado** (não gasta estamina). Força fora do normal: knockback forte, hitstop, inimigos arremessados. Cada golpe tem um tempo de recuperação em que o jogador fica exposto. |
+| Pulo | Pulo alto e responsivo, com referência no Doom (um pouco menor), e **pulo duplo**. O dash pode ser usado durante o pulo. |
 | Dash | Esquiva com invulnerabilidade curta. **Pode interromper um ataque no meio.** Pode evitar o agarrão. É usado para se soltar do agarrão. |
 | Estamina | Limita **só o dash**. Funciona como cargas que recarregam (número de cargas e tempo de recarga configuráveis). A recarga continua sempre, inclusive com o jogador agarrado. Leitura narrativa: ele se cansa ao fugir, nunca ao golpear. |
 | Aura dourada | Estado ligado ao combo: liga acima de um limite de combo e acrescenta um bônus ao multiplicador de **pontos** (não aumenta o dano). Em primeira pessoa, aparece nos braços, na arma, nas bordas da tela e no som. Apaga quando o combo quebra. |
