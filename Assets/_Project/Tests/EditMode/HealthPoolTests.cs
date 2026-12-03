@@ -1,5 +1,5 @@
 using System;
-using Game.Core;
+using Game.Core.Damage;
 using NUnit.Framework;
 
 namespace Game.Tests

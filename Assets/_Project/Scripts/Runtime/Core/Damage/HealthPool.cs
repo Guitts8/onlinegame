@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace Game.Core
+namespace Game.Core.Damage
 {
     /// <summary>
     /// The rules of health with no Unity objects involved: take damage, heal, die once.

@@ -1,4 +1,4 @@
-using Game.Core;
+using Game.Core.Timing;
 using NUnit.Framework;
 
 namespace Game.Tests
