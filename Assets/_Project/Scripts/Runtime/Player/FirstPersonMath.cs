@@ -34,6 +34,22 @@ namespace Game.Player
             return Mathf.Max(current - gravity * deltaTime, -maxFallSpeed);
         }
 
+        /// <summary>Upward launch speed that peaks exactly at <paramref name="height"/> under <paramref name="gravity"/>.</summary>
+        /// <remarks>From v² = 2gh: the speed lost while rising equals the speed needed to reach that height.</remarks>
+        public static float JumpSpeed(float height, float gravity) => Mathf.Sqrt(2f * gravity * height);
+
+        /// <summary>Gravity that makes a jump of <paramref name="height"/> peak after <paramref name="timeToApex"/> seconds.</summary>
+        /// <remarks>
+        /// From h = g·t² / 2. Designers tune a jump by how high and how fast it feels; gravity is the result, not an input.
+        /// </remarks>
+        public static float JumpGravity(float height, float timeToApex) => 2f * height / (timeToApex * timeToApex);
+
+        /// <summary>Rising uses the normal gravity; the peak and the fall use the stronger one, so jumps do not float.</summary>
+        public static float GravityFor(float verticalSpeed, float riseGravity, float fallGravity)
+        {
+            return verticalSpeed > 0f ? riseGravity : fallGravity;
+        }
+
         /// <summary>
         /// Converts this frame's look input into degrees (x = yaw, y = pitch).
         /// Mouse delta is already the movement of one frame, so it is not scaled by time;

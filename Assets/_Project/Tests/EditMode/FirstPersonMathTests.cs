@@ -72,6 +72,39 @@ namespace Game.Tests
         }
 
         [Test]
+        public void JumpSpeed_ReachesExactlyTheConfiguredHeight()
+        {
+            const float gravity = 25f;
+            const float height = 1.5f;
+
+            float speed = FirstPersonMath.JumpSpeed(height, gravity);
+
+            // Peak height of a launch at speed v under gravity g is v² / 2g.
+            Assert.AreEqual(height, speed * speed / (2f * gravity), Tolerance);
+        }
+
+        [Test]
+        public void JumpGravity_PeaksAtTheConfiguredTime()
+        {
+            const float height = 1.6f;
+            const float timeToApex = 0.28f;
+
+            float gravity = FirstPersonMath.JumpGravity(height, timeToApex);
+            float speed = FirstPersonMath.JumpSpeed(height, gravity);
+
+            // Rising stops when gravity has removed all the launch speed: t = v / g.
+            Assert.AreEqual(timeToApex, speed / gravity, Tolerance);
+        }
+
+        [Test]
+        public void GravityFor_RisingUsesRiseGravity_PeakAndFallUseFallGravity()
+        {
+            Assert.AreEqual(40f, FirstPersonMath.GravityFor(5f, riseGravity: 40f, fallGravity: 64f), Tolerance);
+            Assert.AreEqual(64f, FirstPersonMath.GravityFor(0f, riseGravity: 40f, fallGravity: 64f), Tolerance);
+            Assert.AreEqual(64f, FirstPersonMath.GravityFor(-5f, riseGravity: 40f, fallGravity: 64f), Tolerance);
+        }
+
+        [Test]
         public void LookDegrees_MouseIgnoresDeltaTime_StickScalesWithIt()
         {
             Vector2 mouseOnly = FirstPersonMath.LookDegrees(
