@@ -1,5 +1,7 @@
 using Game.Core.Damage;
+using Game.GameFlow;
 using Game.Player;
+using Game.Sandbox;
 using Game.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -19,6 +21,9 @@ namespace Game.Editor
         private const string PlayerConfigPath = "Assets/_Project/Data/PlayerConfig.asset";
         private const string DashConfigPath = "Assets/_Project/Data/DashConfig.asset";
         private const string ControlsPath = "Assets/_Project/Input/GameControls.inputactions";
+        private const string PlaceholderArtFolder = "Assets/_Project/Art/Placeholder";
+        private const string DamageVolumeMaterialPath = PlaceholderArtFolder + "/DamageVolume.mat";
+        private const string LitShaderName = "Universal Render Pipeline/Lit";
 
         private const float ArenaHalfSize = 25f;
         private const float WallHeight = 4f;
@@ -51,10 +56,13 @@ namespace Game.Editor
             Object controls = AssetDatabase.LoadAssetAtPath<Object>(ControlsPath);
             var playerConfig = LoadOrCreateConfig<PlayerConfig>(PlayerConfigPath);
             var dashConfig = LoadOrCreateConfig<DashConfig>(DashConfigPath);
+            Material damageVolumeMaterial = LoadOrCreateMaterial(DamageVolumeMaterialPath, Color.red);
 
             BuildArena();
-            PlayerDash dash = BuildPlayer(FindCamera(scene), playerConfig, dashConfig, controls);
-            BuildHud(dash);
+            var match = new GameObject("MatchContext").AddComponent<MatchContext>();
+            GameObject player = BuildPlayer(FindCamera(scene), playerConfig, dashConfig, controls, match);
+            BuildHud(player.GetComponent<PlayerDash>(), player.GetComponent<Health>());
+            BuildDamageVolume(damageVolumeMaterial);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddToBuildScenes(ScenePath);
@@ -71,6 +79,22 @@ namespace Game.Editor
             AssetDatabase.CreateAsset(config, path);
             AssetDatabase.SaveAssets();
             return config;
+        }
+
+        // A material only survives in the scene if it is saved as an asset; an in-memory one would be lost on save.
+        private static Material LoadOrCreateMaterial(string path, Color color)
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material != null) return material;
+
+            if (!AssetDatabase.IsValidFolder(PlaceholderArtFolder))
+            {
+                AssetDatabase.CreateFolder("Assets/_Project/Art", "Placeholder");
+            }
+            material = new Material(Shader.Find(LitShaderName)) { color = color };
+            AssetDatabase.CreateAsset(material, path);
+            AssetDatabase.SaveAssets();
+            return material;
         }
 
         private static void BuildArena()
@@ -99,7 +123,8 @@ namespace Game.Editor
                 new Vector3(10f, 0.7f, 4.6f), new Vector3(-15f, 0f, 0f), new Vector3(3f, 0.2f, 6f));
         }
 
-        private static PlayerDash BuildPlayer(Camera camera, PlayerConfig config, DashConfig dashConfig, Object controls)
+        private static GameObject BuildPlayer(
+            Camera camera, PlayerConfig config, DashConfig dashConfig, Object controls, MatchContext match)
         {
             var player = new GameObject("Player");
             player.transform.position = new Vector3(0f, 0.05f, 0f);
@@ -115,6 +140,7 @@ namespace Game.Editor
             var motor = player.AddComponent<PlayerMotor>();
             var look = player.AddComponent<PlayerLook>();
             var dash = player.AddComponent<PlayerDash>();
+            var health = player.AddComponent<PlayerHealth>();
 
             // The CharacterController is the player's only collider; a second one would collide with it.
             GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
@@ -138,27 +164,51 @@ namespace Game.Editor
             SetReference(look, "config", config);
             SetReference(look, "head", head);
             SetReference(dash, "config", dashConfig);
-            return dash;
+            SetReference(health, "config", config);
+            SetReference(health, "match", match);
+            return player;
         }
 
-        private static void BuildHud(PlayerDash dash)
+        private static void BuildHud(PlayerDash dash, Health health)
         {
+            Sprite barSprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+
             var hud = new GameObject("HUD", typeof(Canvas), typeof(CanvasScaler));
             hud.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = hud.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
 
-            var charges = new GameObject("DashCharges", typeof(RectTransform));
-            var rect = (RectTransform)charges.transform;
-            rect.SetParent(hud.transform, false);
+            var chargesView = CreateHudElement<DashChargesView>("DashCharges", hud.transform, 80f);
+            SetReference(chargesView, "dash", dash);
+            SetReference(chargesView, "barSprite", barSprite);
+
+            var healthView = CreateHudElement<HealthBarView>("HealthBar", hud.transform, 110f);
+            SetReference(healthView, "health", health);
+            SetReference(healthView, "barSprite", barSprite);
+        }
+
+        // Anchored to the bottom center of the screen, offsetY pixels up (at the 1080p reference resolution).
+        private static T CreateHudElement<T>(string name, Transform hud, float offsetY) where T : Component
+        {
+            var element = new GameObject(name, typeof(RectTransform));
+            var rect = (RectTransform)element.transform;
+            rect.SetParent(hud, false);
             rect.anchorMin = new Vector2(0.5f, 0f);
             rect.anchorMax = new Vector2(0.5f, 0f);
-            rect.anchoredPosition = new Vector2(0f, 80f);
+            rect.anchoredPosition = new Vector2(0f, offsetY);
+            return element.AddComponent<T>();
+        }
 
-            var view = charges.AddComponent<DashChargesView>();
-            SetReference(view, "dash", dash);
-            SetReference(view, "barSprite", AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd"));
+        private static void BuildDamageVolume(Material material)
+        {
+            GameObject volume = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            volume.name = "DamageVolume";
+            volume.transform.SetPositionAndRotation(new Vector3(-8f, 1f, 0f), Quaternion.identity);
+            volume.transform.localScale = new Vector3(4f, 2f, 4f);
+            volume.GetComponent<Collider>().isTrigger = true;
+            volume.GetComponent<Renderer>().sharedMaterial = material;
+            volume.AddComponent<DamageVolume>();
         }
 
         private static void CreateBlock(
