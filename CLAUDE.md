@@ -71,7 +71,7 @@ O conteúdo criativo é meu. O mercado de jogos tem forte restrição ética e l
 
 Claude não clica no Editor da Unity. Seja honesto sobre o que foi e o que não foi verificado.
 
-- **Erros de compilação:** depois de mudar scripts, peça para eu focar a janela da Unity (ela recompila) e leia o log procurando `error CS`: `%LOCALAPPDATA%\Unity\Editor\Editor.log`.
+- **Erros de compilação:** depois de mudar scripts, peça para eu focar a janela da Unity (ela recompila) e leia o log procurando `error CS`: `Logs/Editor.log`, dentro do projeto. Na Unity 6.6 o `%LOCALAPPDATA%\Unity\Editor\Editor.log` só recebe o cabeçalho de inicialização.
 - **Testes por linha de comando** (só com o projeto fechado no Editor):
   ```
   "<Unity.exe>" -batchmode -projectPath . -runTests -testPlatform EditMode -testResults TestResults/editmode.xml -logFile -
@@ -91,7 +91,7 @@ Claude não clica no Editor da Unity. Seja honesto sobre o que foi e o que não 
 - Trabalhe e faça push direto no `main`, sem branches de etapa.
 - **Nunca faça commit antes da minha revisão e do meu OK explícito.** Mostre o que mudou e espere.
 - Commits atômicos em **Conventional Commits**: `type(scope): description` (`feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `chore`), descrevendo o impacto técnico.
-- `Co-authored-by: Claude` só nos commits em que o Claude escreveu ou alterou código de verdade, para o histórico mostrar que eu conduzi a arquitetura.
+- Commits saem só no meu nome: **sem** `Co-authored-by`, `Claude-Session` ou qualquer outro trailer de atribuição ao Claude.
 - Nunca commite `Library/`, `Temp/`, `Logs/`, `UserSettings/` nem builds.
 
 ## Marcos (roadmap)
