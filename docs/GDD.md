@@ -64,9 +64,18 @@ Todo valor numérico citado aqui é configurável no código. Os números marcad
 | Pulo | Pulo alto e responsivo, com referência no Doom (um pouco menor), e **pulo duplo**. O dash pode ser usado durante o pulo. |
 | Dash | Esquiva com invulnerabilidade curta. **Pode interromper um ataque no meio.** Pode evitar o agarrão. É usado para se soltar do agarrão. |
 | Estamina | Limita **só o dash**. Funciona como cargas que recarregam (número de cargas e tempo de recarga configuráveis). A recarga continua sempre, inclusive com o jogador agarrado. Leitura narrativa: ele se cansa ao fugir, nunca ao golpear. |
-| Aura dourada | Estado ligado ao combo: liga acima de um limite de combo e acrescenta um bônus ao multiplicador de **pontos** (não aumenta o dano). Em primeira pessoa, aparece nos braços, na arma, nas bordas da tela e no som. Apaga quando o combo quebra. |
+| Aura dourada | Estado ligado ao combo: liga acima de um limite de combo e acrescenta um bônus ao multiplicador de **pontos** (não aumenta o dano). Em primeira pessoa, aparece nos braços, na arma, nas bordas da tela e no som. Apaga quando o combo quebra. ✅ A aura também é o **estado da arma especial**: liga quando o jogador gasta o 5x e apaga quando a arma especial acaba; só volta quando as barras enchem de novo. 🟡 Como isso convive com a regra do limite de combo acima. |
 | Subarmas | Itens sagrados arremessáveis (por exemplo, bombas de água benta). Referência: o sistema de subarmas de Castlevania. Regras abaixo. |
 | Execução | Golpe final especial. 🟡 Gatilho, recompensa e formato em aberto (versão cinematográfica com animação sincronizada ou versão curta com câmera, hitstop e sangue). |
+
+### Armas principais
+
+- **Sem armas de fogo.** Esse é o diferencial do jogo. As subarmas são arremessáveis.
+- ✅ O jogador **escolhe a arma antes da partida**, numa tela de seleção. Opções: **maça**, **machado grande** e **espada grande**.
+- ✅ As armas diferem **só nos números** (por exemplo, dano, alcance, velocidade, knockback e hitstop). Os golpes e as mecânicas são os mesmos.
+- ✅ **Arma especial (4ª):** uma espada grande que solta ondas de poder (projéteis). É liberada ao **gastar o multiplicador no nível máximo (5x)**. Depois dela, o multiplicador **volta a 1x**. Referência de sensação: as armas divinas de God of War, sem copiar o visual.
+- 🟡 Como a arma especial termina: tempo fixo, número de golpes ou outra regra.
+- ✅ **M1:** só a espada grande.
 
 ### Regras das subarmas ✅
 
@@ -145,6 +154,9 @@ Os demônios comuns são **instintivos**, sem cognição. O general é **conscie
 
 ### Pontuação ✅
 - Pontos por morte, multiplicados pelo **combo**.
+- ✅ O **multiplicador vai até 5x**, em **5 barras** que precisam ser cheias. Níveis: 1x devout, 2x blessed, 3x holy, 4x seraphic, 5x divine.
+- ✅ No nível máximo, o multiplicador pode ser **gasto** para usar a arma especial (ver "Armas principais"). Depois, volta a 1x.
+- 🟡 O que enche as barras (acertos, mortes ou os dois) e se levar dano esvazia barras ou só quebra o combo.
 - O **combo quebra** ao receber dano **ou** ao ficar um tempo sem acertar ninguém (tempo configurável).
 - A **aura** liga acima de um limite de combo e soma um bônus ao multiplicador.
 - Subarmas que excedem o limite viram pontos.
