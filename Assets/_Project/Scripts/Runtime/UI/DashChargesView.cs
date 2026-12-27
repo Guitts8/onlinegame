@@ -34,17 +34,9 @@ namespace Game.UI
 
             for (int i = 0; i < count; i++)
             {
-                Image background = CreateImage("Charge", transform, backgroundColor);
-                background.rectTransform.sizeDelta = barSize;
+                Image fill = HudBar.Create("Charge", transform, barSprite, barSize, backgroundColor, readyColor);
                 float x = -totalWidth / 2f + barSize.x / 2f + i * (barSize.x + spacing);
-                background.rectTransform.anchoredPosition = new Vector2(x, 0f);
-
-                Image fill = CreateImage("Fill", background.transform, readyColor);
-                fill.rectTransform.anchorMin = Vector2.zero;
-                fill.rectTransform.anchorMax = Vector2.one;
-                fill.rectTransform.sizeDelta = Vector2.zero;
-                fill.type = Image.Type.Filled;
-                fill.fillMethod = Image.FillMethod.Horizontal;
+                ((RectTransform)fill.transform.parent).anchoredPosition = new Vector2(x, 0f);
                 _fills[i] = fill;
             }
         }
@@ -61,17 +53,6 @@ namespace Game.UI
                 _fills[i].fillAmount = ready ? 1f : recharging ? charges.RechargeProgress : 0f;
                 _fills[i].color = ready ? readyColor : rechargingColor;
             }
-        }
-
-        private Image CreateImage(string objectName, Transform parent, Color color)
-        {
-            var go = new GameObject(objectName, typeof(RectTransform), typeof(Image));
-            go.transform.SetParent(parent, false);
-            var image = go.GetComponent<Image>();
-            image.sprite = barSprite;
-            image.color = color;
-            image.raycastTarget = false;
-            return image;
         }
     }
 }
