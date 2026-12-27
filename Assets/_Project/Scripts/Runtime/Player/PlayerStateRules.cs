@@ -8,9 +8,10 @@ namespace Game.Player
             switch (from)
             {
                 case PlayerState.Normal:
-                    return to == PlayerState.Dashing;
+                    return to == PlayerState.Dashing || to == PlayerState.Dead;
                 case PlayerState.Dashing:
-                    return to == PlayerState.Normal;
+                    return to == PlayerState.Normal || to == PlayerState.Dead;
+                // Dead is final: a new attempt starts a new match, it never revives this player.
                 default:
                     return false;
             }

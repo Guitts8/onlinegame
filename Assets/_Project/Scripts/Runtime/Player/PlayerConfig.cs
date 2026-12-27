@@ -48,6 +48,13 @@ namespace Game.Player
         [Tooltip("Small downward speed kept while grounded, so the controller stays snapped to slopes and steps.")]
         [SerializeField, Min(0f)] private float groundedStickSpeed = 2f;
 
+        [Header("Health")]
+        [Tooltip("Player health at the start of a match.")]
+        [SerializeField, Min(1f)] private float maxHealth = 100f;
+
+        [Tooltip("Seconds of invulnerability after taking a hit, so one crowd attack does not land several hits at once.")]
+        [SerializeField, Min(0f)] private float hitInvulnerabilitySeconds = 0.6f;
+
         [Header("Look")]
         [Tooltip("Degrees turned per pixel of mouse movement.")]
         [SerializeField, Min(0f)] private float mouseSensitivity = 0.1f;
@@ -70,6 +77,8 @@ namespace Game.Player
         public float FallGravity => RiseGravity * fallGravityMultiplier;
         public float MaxFallSpeed => maxFallSpeed;
         public float GroundedStickSpeed => groundedStickSpeed;
+        public float MaxHealth => maxHealth;
+        public float HitInvulnerabilitySeconds => hitInvulnerabilitySeconds;
         public float MouseSensitivity => mouseSensitivity;
         public float StickLookSpeed => stickLookSpeed;
         public float MaxPitch => maxPitch;
