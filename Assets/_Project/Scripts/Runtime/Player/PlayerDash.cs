@@ -19,7 +19,6 @@ namespace Game.Player
         private PlayerStateMachine _state;
         private Health _health;
         private float _dashTimeLeft;
-        private float _invulnerabilityTimeLeft;
 
         public DashCharges Charges { get; private set; }
 
@@ -38,9 +37,10 @@ namespace Game.Player
         {
             float deltaTime = Time.deltaTime;
             Charges.Tick(deltaTime);
-            TickInvulnerability(deltaTime);
 
-            if (_state.Current == PlayerState.Dashing)
+            // Ends on its own timer, not on the state: if something else (death) changes the state mid-dash,
+            // the motor still gets released.
+            if (_dashTimeLeft > 0f)
             {
                 _dashTimeLeft -= deltaTime;
                 if (_dashTimeLeft <= 0f) EndDash();
@@ -55,8 +55,7 @@ namespace Game.Player
         {
             _state.TryEnter(PlayerState.Dashing);
             _dashTimeLeft = config.Duration;
-            _invulnerabilityTimeLeft = config.InvulnerabilitySeconds;
-            if (_invulnerabilityTimeLeft > 0f) _health.Invulnerable = true;
+            _health.GrantInvulnerability(config.InvulnerabilitySeconds);
             _motor.BeginForcedMove(DashDirection() * config.Speed, config.HoldHeightInAir);
         }
 
@@ -64,13 +63,6 @@ namespace Game.Player
         {
             _motor.EndForcedMove();
             _state.TryEnter(PlayerState.Normal);
-        }
-
-        private void TickInvulnerability(float deltaTime)
-        {
-            if (_invulnerabilityTimeLeft <= 0f) return;
-            _invulnerabilityTimeLeft -= deltaTime;
-            if (_invulnerabilityTimeLeft <= 0f) _health.Invulnerable = false;
         }
 
         // Any stick tilt gives a full-length dash: the direction comes from input, the distance from the config.
